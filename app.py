@@ -1,18 +1,14 @@
-
 """AirSaathi AI - GenAI-powered urban air quality assistant."""
 
-import streamlit as st
+from contextlib import suppress
+
 import pandas as pd
 import requests
+import streamlit as st
 
-from air_quality import (
-    search_location,
-    get_air_quality,
-    classify_aqi
-)
 from ai_assistant import generate_recommendations
-from impact import calculate_savings, EMISSION_FACTORS
-
+from air_quality import classify_aqi, get_air_quality, search_location
+from impact import EMISSION_FACTORS, calculate_savings
 
 # --------------------------------------------------
 # 1. PAGE CONFIGURATION
@@ -22,7 +18,7 @@ st.set_page_config(
     page_title="AirSaathi AI",
     page_icon="🌿",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 
@@ -30,7 +26,8 @@ st.set_page_config(
 # 2. CUSTOM UI STYLING
 # --------------------------------------------------
 
-st.markdown("""
+st.markdown(
+    """
 <style>
     .stApp {
         background-color: #f4f8f6;
@@ -117,7 +114,9 @@ st.markdown("""
         font-size: 14px;
     }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 
 # --------------------------------------------------
@@ -138,7 +137,8 @@ if "recommendation_context" not in st.session_state:
 # 4. APPLICATION HEADER
 # --------------------------------------------------
 
-st.markdown("""
+st.markdown(
+    """
 <div class="hero">
     <h1>🌿 AirSaathi AI</h1>
     <p>Breathe smarter. Live greener.</p>
@@ -147,7 +147,9 @@ st.markdown("""
         healthier families and sustainable cities.
     </p>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 
 # --------------------------------------------------
@@ -155,43 +157,29 @@ st.markdown("""
 # --------------------------------------------------
 
 with st.sidebar:
-
     st.header("🌍 Your Environment")
 
-    city = st.text_input(
-        "Enter your city",
-        value="Chennai",
-        max_chars=80
-    )
+    city = st.text_input("Enter your city", value="Chennai", max_chars=80)
 
     if st.button("Search Location", use_container_width=True):
-
         if len(city.strip()) < 2:
             st.warning("Enter a valid city name.")
 
         else:
             try:
                 with st.spinner("Finding your location..."):
-                    st.session_state.locations = (
-                        search_location(city)
-                    )
+                    st.session_state.locations = search_location(city)
 
                 if not st.session_state.locations:
                     st.warning("No matching locations found.")
 
             except requests.RequestException:
-                st.error(
-                    "Location service unavailable. Try again."
-                )
+                st.error("Location service unavailable. Try again.")
 
     # Load default city on first visit
-    if not st.session_state.locations:
-        try:
-            st.session_state.locations = (
-                search_location("Chennai")
-            )
-        except requests.RequestException:
-            pass
+if not st.session_state.locations:
+    with suppress(requests.RequestException):
+        st.session_state.locations = search_location("Chennai")
 
     locations = st.session_state.locations
 
@@ -202,10 +190,8 @@ with st.sidebar:
             "Select your location",
             options=locations,
             format_func=lambda x: (
-                f"{x['name']}, "
-                f"{x.get('admin1', '')}, "
-                f"{x.get('country', '')}"
-            )
+                f"{x['name']}, {x.get('admin1', '')}, {x.get('country', '')}"
+            ),
         )
 
     st.divider()
@@ -218,9 +204,9 @@ with st.sidebar:
             "Children",
             "Elderly",
             "Pregnant individuals",
-            "People with respiratory sensitivity"
+            "People with respiratory sensitivity",
         ],
-        default=["Adults"]
+        default=["Adults"],
     )
 
     lifestyle = st.selectbox(
@@ -231,36 +217,22 @@ with st.sidebar:
             "Work from home",
             "Outdoor worker",
             "Retired",
-            "Homemaker"
-        ]
+            "Homemaker",
+        ],
     )
 
-    transport = st.selectbox(
-        "Usual transportation",
-        list(EMISSION_FACTORS.keys())
-    )
+    transport = st.selectbox("Usual transportation", list(EMISSION_FACTORS.keys()))
 
     outdoor_hours = st.slider(
-        "Daily outdoor exposure (hours)",
-        min_value=0,
-        max_value=12,
-        value=2
+        "Daily outdoor exposure (hours)", min_value=0, max_value=12, value=2
     )
 
     budget = st.selectbox(
         "Indoor air improvement budget",
-        [
-            "Free / No cost",
-            "Below ₹500",
-            "₹500 - ₹2,000",
-            "Above ₹2,000"
-        ]
+        ["Free / No cost", "Below ₹500", "₹500 - ₹2,000", "Above ₹2,000"],
     )
 
-    language = st.selectbox(
-        "AI response language",
-        ["English", "Tamil", "Hindi"]
-    )
+    language = st.selectbox("AI response language", ["English", "Tamil", "Hindi"])
 
     st.caption(
         "Only selected lifestyle categories and "
@@ -275,28 +247,18 @@ with st.sidebar:
 
 if selected is None:
     st.error(
-        "Location data is unavailable. "
-        "Check your internet connection and try again."
+        "Location data is unavailable. Check your internet connection and try again."
     )
     st.stop()
 
-location_name = (
-    f"{selected['name']}, "
-    f"{selected.get('country', '')}"
-)
+location_name = f"{selected['name']}, {selected.get('country', '')}"
 
 try:
     with st.spinner("Loading air quality data..."):
-        air_data = get_air_quality(
-            selected["latitude"],
-            selected["longitude"]
-        )
+        air_data = get_air_quality(selected["latitude"], selected["longitude"])
 
 except requests.RequestException:
-    st.error(
-        "Unable to retrieve air quality data. "
-        "Please try again later."
-    )
+    st.error("Unable to retrieve air quality data. Please try again later.")
     st.stop()
 
 current = air_data.get("current", {})
@@ -327,21 +289,12 @@ st.caption(
 col1, col2, col3, col4 = st.columns(4)
 
 col1.metric("US AQI", aqi)
-col2.metric(
-    "PM2.5",
-    f"{pm25} µg/m³" if pm25 is not None else "N/A"
-)
-col3.metric(
-    "PM10",
-    f"{pm10} µg/m³" if pm10 is not None else "N/A"
-)
+col2.metric("PM2.5", f"{pm25} µg/m³" if pm25 is not None else "N/A")
+col3.metric("PM10", f"{pm10} µg/m³" if pm10 is not None else "N/A")
 col4.metric("Air Quality Status", category)
 
 if aqi <= 50:
-    st.success(
-        "Good air quality. Normal outdoor activities "
-        "are generally suitable."
-    )
+    st.success("Good air quality. Normal outdoor activities are generally suitable.")
 
 elif aqi <= 100:
     st.info(
@@ -351,8 +304,7 @@ elif aqi <= 100:
 
 elif aqi <= 150:
     st.warning(
-        "Sensitive groups should reduce prolonged "
-        "or strenuous outdoor activity."
+        "Sensitive groups should reduce prolonged or strenuous outdoor activity."
     )
 
 elif aqi <= 200:
@@ -369,8 +321,7 @@ else:
     )
 
 st.caption(
-    "Air quality values are modeled estimates, "
-    "not direct measurements at your home."
+    "Air quality values are modeled estimates, not direct measurements at your home."
 )
 
 
@@ -378,13 +329,15 @@ st.caption(
 # 8. APPLICATION NAVIGATION
 # --------------------------------------------------
 
-tabs = st.tabs([
-    "📊 Forecast",
-    "🤖 AI Assistant",
-    "🏠 Indoor Air",
-    "🌱 Carbon Impact",
-    "🤝 Community"
-])
+tabs = st.tabs(
+    [
+        "📊 Forecast",
+        "🤖 AI Assistant",
+        "🏠 Indoor Air",
+        "🌱 Carbon Impact",
+        "🤝 Community",
+    ]
+)
 
 
 # --------------------------------------------------
@@ -392,22 +345,16 @@ tabs = st.tabs([
 # --------------------------------------------------
 
 with tabs[0]:
-
     st.header("Air Quality Forecast")
 
     hourly = air_data.get("hourly", {})
 
     if hourly.get("time") and hourly.get("us_aqi"):
-
-        df = pd.DataFrame({
-            "Time": pd.to_datetime(hourly["time"]),
-            "AQI": hourly["us_aqi"]
-        })
-
-        current_time = pd.to_datetime(
-            current.get("time"),
-            errors="coerce"
+        df = pd.DataFrame(
+            {"Time": pd.to_datetime(hourly["time"]), "AQI": hourly["us_aqi"]}
         )
+
+        current_time = pd.to_datetime(current.get("time"), errors="coerce")
 
         if pd.notna(current_time):
             df = df[df["Time"] >= current_time]
@@ -415,10 +362,7 @@ with tabs[0]:
         df = df.head(24).dropna(subset=["AQI"])
 
         if not df.empty:
-
-            st.line_chart(
-                df.set_index("Time")["AQI"]
-            )
+            st.line_chart(df.set_index("Time")["AQI"])
 
             best = df.loc[df["AQI"].idxmin()]
 
@@ -431,11 +375,7 @@ with tabs[0]:
             )
 
             with st.expander("View accessible forecast table"):
-                st.dataframe(
-                    df,
-                    use_container_width=True,
-                    hide_index=True
-                )
+                st.dataframe(df, use_container_width=True, hide_index=True)
 
         else:
             st.info("Upcoming forecast is unavailable.")
@@ -445,30 +385,21 @@ with tabs[0]:
 
     st.subheader("Understanding the US AQI scale")
 
-    scale = pd.DataFrame({
-        "AQI Range": [
-            "0–50",
-            "51–100",
-            "101–150",
-            "151–200",
-            "201–300",
-            "301+"
-        ],
-        "Category": [
-            "Good",
-            "Moderate",
-            "Unhealthy for Sensitive Groups",
-            "Unhealthy",
-            "Very Unhealthy",
-            "Hazardous"
-        ]
-    })
-
-    st.dataframe(
-        scale,
-        use_container_width=True,
-        hide_index=True
+    scale = pd.DataFrame(
+        {
+            "AQI Range": ["0–50", "51–100", "101–150", "151–200", "201–300", "301+"],
+            "Category": [
+                "Good",
+                "Moderate",
+                "Unhealthy for Sensitive Groups",
+                "Unhealthy",
+                "Very Unhealthy",
+                "Hazardous",
+            ],
+        }
     )
+
+    st.dataframe(scale, use_container_width=True, hide_index=True)
 
 
 # --------------------------------------------------
@@ -476,7 +407,6 @@ with tabs[0]:
 # --------------------------------------------------
 
 with tabs[1]:
-
     st.header("Your Personalized AI Action Plan")
 
     st.write(
@@ -491,7 +421,7 @@ with tabs[1]:
         "transport": transport,
         "outdoor_hours": outdoor_hours,
         "budget": budget,
-        "response_language": language
+        "response_language": language,
     }
 
     air_context = {
@@ -500,30 +430,18 @@ with tabs[1]:
         "pm10": pm10,
         "category": category,
         "timestamp": current.get("time"),
-        "source": "Open-Meteo modeled air quality"
+        "source": "Open-Meteo modeled air quality",
     }
 
-    context = {
-        "profile": profile,
-        "air_quality": air_context
-    }
+    context = {"profile": profile, "air_quality": air_context}
 
-    if st.button(
-        "✨ Generate My AI Action Plan",
-        use_container_width=True
-    ):
-
+    if st.button("✨ Generate My AI Action Plan", use_container_width=True):
         st.session_state.recommendations = ""
         st.session_state.recommendation_context = None
 
         try:
-            with st.spinner(
-                "Gemini is creating your personalized plan..."
-            ):
-                result = generate_recommendations(
-                    profile,
-                    air_context
-                )
+            with st.spinner("Gemini is creating your personalized plan..."):
+                result = generate_recommendations(profile, air_context)
 
             st.session_state.recommendations = result
             st.session_state.recommendation_context = context
@@ -543,26 +461,20 @@ with tabs[1]:
         st.session_state.recommendations
         and st.session_state.recommendation_context == context
     ):
-
         st.success("Personalized action plan generated!")
 
-        st.markdown(
-            st.session_state.recommendations
-        )
+        st.markdown(st.session_state.recommendations)
 
         st.download_button(
             "Download My Action Plan",
             data=st.session_state.recommendations,
             file_name="AirSaathi_Action_Plan.md",
             mime="text/markdown",
-            use_container_width=True
+            use_container_width=True,
         )
 
     elif st.session_state.recommendations:
-        st.info(
-            "Your profile or air quality has changed. "
-            "Generate a new action plan."
-        )
+        st.info("Your profile or air quality has changed. Generate a new action plan.")
 
     st.caption(
         "AI-generated guidance is educational and "
@@ -575,7 +487,6 @@ with tabs[1]:
 # --------------------------------------------------
 
 with tabs[2]:
-
     st.header("Healthy Homes, Healthier Families")
 
     tips = [
@@ -584,41 +495,38 @@ with tabs[2]:
             "Ventilate when outdoor air quality improves. "
             "Limit outdoor air entry during severe smog, "
             "while maintaining safe indoor ventilation.",
-            "Reduces entry of outdoor particles."
+            "Reduces entry of outdoor particles.",
         ),
         (
             "🧹 Damp Cleaning",
             "Use a damp cloth or mop instead of dry sweeping.",
-            "Reduces dust becoming airborne again."
+            "Reduces dust becoming airborne again.",
         ),
         (
             "🚭 Avoid Indoor Smoke",
-            "Avoid smoking, incense and unnecessary "
-            "burning of candles indoors.",
-            "Reduces indoor particle pollution at its source."
+            "Avoid smoking, incense and unnecessary burning of candles indoors.",
+            "Reduces indoor particle pollution at its source.",
         ),
         (
             "🍳 Cleaner Cooking",
-            "Use an exhaust fan vented outdoors when "
-            "cooking, if available.",
-            "Helps remove cooking fumes and particles."
+            "Use an exhaust fan vented outdoors when cooking, if available.",
+            "Helps remove cooking fumes and particles.",
         ),
         (
             "💨 HEPA Filtration",
             "Consider a correctly sized HEPA air purifier "
             "that does not intentionally generate ozone.",
-            "Can reduce airborne particulate matter."
+            "Can reduce airborne particulate matter.",
         ),
         (
             "😷 Outdoor Protection",
             "Consider a well-fitting N95 or equivalent "
             "respirator when outdoor exposure is unavoidable.",
-            "Can reduce inhalation of airborne particles."
-        )
+            "Can reduce inhalation of airborne particles.",
+        ),
     ]
 
     for title, action, effect in tips:
-
         with st.expander(title):
             st.write(action)
             st.markdown(f"**Direct impact:** {effect}")
@@ -630,19 +538,16 @@ with tabs[2]:
         "Damp mop dusty surfaces",
         "Check outdoor AQI before ventilation",
         "Use cooking exhaust when available",
-        "Check on vulnerable household members"
+        "Check on vulnerable household members",
     ]
 
     completed = sum(
-        st.checkbox(item, key=f"home_{i}")
-        for i, item in enumerate(checklist)
+        st.checkbox(item, key=f"home_{i}") for i, item in enumerate(checklist)
     )
 
     st.progress(completed / len(checklist))
 
-    st.write(
-        f"{completed} of {len(checklist)} actions completed."
-    )
+    st.write(f"{completed} of {len(checklist)} actions completed.")
 
 
 # --------------------------------------------------
@@ -650,7 +555,6 @@ with tabs[2]:
 # --------------------------------------------------
 
 with tabs[3]:
-
     st.header("Small Choices, Big Impact")
 
     st.write(
@@ -661,70 +565,43 @@ with tabs[3]:
     c1, c2 = st.columns(2)
 
     with c1:
-
         distance = st.number_input(
             "Daily round-trip distance (km)",
             min_value=0.0,
             max_value=500.0,
             value=10.0,
-            step=1.0
+            step=1.0,
         )
 
         current_mode = st.selectbox(
             "Current transportation",
             list(EMISSION_FACTORS.keys()),
-            key="current_transport"
+            key="current_transport",
         )
 
     with c2:
-
-        days = st.slider(
-            "Travel days per month",
-            min_value=1,
-            max_value=31,
-            value=22
-        )
+        days = st.slider("Travel days per month", min_value=1, max_value=31, value=22)
 
         alternative = st.selectbox(
-            "Alternative transportation",
-            list(EMISSION_FACTORS.keys()),
-            index=2
+            "Alternative transportation", list(EMISSION_FACTORS.keys()), index=2
         )
 
-    savings = calculate_savings(
-        distance,
-        current_mode,
-        alternative,
-        days
-    )
+    savings = calculate_savings(distance, current_mode, alternative, days)
 
     c1, c2 = st.columns(2)
 
-    c1.metric(
-        "Monthly CO₂e avoided",
-        f"{savings:.2f} kg"
-    )
+    c1.metric("Monthly CO₂e avoided", f"{savings:.2f} kg")
 
-    c2.metric(
-        "Estimated annual CO₂e avoided",
-        f"{savings * 12:.2f} kg"
-    )
+    c2.metric("Estimated annual CO₂e avoided", f"{savings * 12:.2f} kg")
 
     if savings > 0:
-        st.success(
-            "This alternative has lower estimated "
-            "operational carbon emissions."
-        )
+        st.success("This alternative has lower estimated operational carbon emissions.")
 
     elif savings == 0:
-        st.info(
-            "No estimated difference in operational emissions."
-        )
+        st.info("No estimated difference in operational emissions.")
 
     else:
-        st.warning(
-            "This alternative may increase carbon emissions."
-        )
+        st.warning("This alternative may increase carbon emissions.")
 
     if aqi > 150 and alternative in ["Walking", "Cycling"]:
         st.warning(
@@ -733,34 +610,33 @@ with tabs[3]:
             "Consider suitable lower-exposure alternatives."
         )
 
-    comparison = pd.DataFrame({
-        "Transport": [current_mode, alternative],
-        "Monthly CO₂e (kg)": [
-            distance * days * EMISSION_FACTORS[current_mode],
-            distance * days * EMISSION_FACTORS[alternative]
-        ]
-    })
-
-    st.bar_chart(
-        comparison.set_index("Transport")
+    comparison = pd.DataFrame(
+        {
+            "Transport": [current_mode, alternative],
+            "Monthly CO₂e (kg)": [
+                distance * days * EMISSION_FACTORS[current_mode],
+                distance * days * EMISSION_FACTORS[alternative],
+            ],
+        }
     )
 
-    with st.expander("Calculation and assumptions"):
+    st.bar_chart(comparison.set_index("Transport"))
 
+    with st.expander("Calculation and assumptions"):
         st.write(
             "Savings = daily distance × travel days × "
             "(current emission factor − alternative factor)"
         )
 
         st.dataframe(
-            pd.DataFrame({
-                "Transport": list(EMISSION_FACTORS.keys()),
-                "Assumed kg CO₂e per km": list(
-                    EMISSION_FACTORS.values()
-                )
-            }),
+            pd.DataFrame(
+                {
+                    "Transport": list(EMISSION_FACTORS.keys()),
+                    "Assumed kg CO₂e per km": list(EMISSION_FACTORS.values()),
+                }
+            ),
             hide_index=True,
-            use_container_width=True
+            use_container_width=True,
         )
 
         st.caption(
@@ -777,7 +653,6 @@ with tabs[3]:
 # --------------------------------------------------
 
 with tabs[4]:
-
     st.header("Together for Cleaner Cities")
 
     community = st.selectbox(
@@ -786,8 +661,8 @@ with tabs[4]:
             "Residential community",
             "School or college",
             "Workplace",
-            "Local neighborhood"
-        ]
+            "Local neighborhood",
+        ],
     )
 
     actions = {
@@ -795,26 +670,26 @@ with tabs[4]:
             "Organize shared transportation.",
             "Prevent open waste burning.",
             "Share pollution alerts with residents.",
-            "Create a cleaner indoor common area."
+            "Create a cleaner indoor common area.",
         ],
         "School or college": [
             "Adjust outdoor sports during severe pollution.",
             "Encourage shared buses and public transport.",
             "Conduct air quality awareness sessions.",
-            "Establish no-idling zones near entrances."
+            "Establish no-idling zones near entrances.",
         ],
         "Workplace": [
             "Encourage remote work during severe smog.",
             "Organize employee carpooling.",
             "Maintain indoor air filtration systems.",
-            "Reduce unnecessary vehicle idling."
+            "Reduce unnecessary vehicle idling.",
         ],
         "Local neighborhood": [
             "Report open waste burning to local authorities.",
             "Promote accessible public transportation.",
             "Share verified air quality advisories.",
-            "Encourage cleaner waste management."
-        ]
+            "Encourage cleaner waste management.",
+        ],
     }
 
     for action in actions[community]:
@@ -822,15 +697,10 @@ with tabs[4]:
 
     st.subheader("Community Commitment")
 
-    pledge = st.checkbox(
-        "I commit to making cleaner and healthier choices."
-    )
+    pledge = st.checkbox("I commit to making cleaner and healthier choices.")
 
     if pledge:
-        st.success(
-            "Every responsible action contributes "
-            "to a healthier community!"
-        )
+        st.success("Every responsible action contributes to a healthier community!")
 
     st.caption(
         "Community-specific GenAI recommendations "
@@ -845,7 +715,6 @@ with tabs[4]:
 st.divider()
 
 with st.expander("About AirSaathi AI and data sources"):
-
     st.markdown("""
     **AirSaathi AI** is a GenAI-powered environmental
     decision-support application.
@@ -870,10 +739,13 @@ with st.expander("About AirSaathi AI and data sources"):
     local health advisories during severe pollution.
     """)
 
-st.markdown("""
+st.markdown(
+    """
 <div class="footer">
     🌿 AirSaathi AI | Breathe smarter. Live greener.
     <br>
     Supporting SDG 3, SDG 11 and SDG 13
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)

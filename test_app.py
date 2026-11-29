@@ -1,38 +1,41 @@
-
 """Automated tests for AirSaathi AI."""
 
+from unittest.mock import Mock, patch
+
 import pytest
-from unittest.mock import patch, Mock
 
-from air_quality import classify_aqi
-from air_quality import search_location, get_air_quality
-from impact import calculate_savings, EMISSION_FACTORS
 from ai_assistant import generate_recommendations
-
+from air_quality import classify_aqi, get_air_quality, search_location
+from impact import EMISSION_FACTORS, calculate_savings
 
 # 1. AQI CLASSIFICATION TESTS
 
-@pytest.mark.parametrize("aqi, expected", [
-    (0, "Good"),
-    (50, "Good"),
-    (51, "Moderate"),
-    (100, "Moderate"),
-    (101, "Unhealthy for Sensitive Groups"),
-    (150, "Unhealthy for Sensitive Groups"),
-    (151, "Unhealthy"),
-    (200, "Unhealthy"),
-    (201, "Very Unhealthy"),
-    (300, "Very Unhealthy"),
-    (301, "Hazardous"),
-    (500, "Hazardous"),
-    (-1, "Unavailable"),
-    (None, "Unavailable")
-])
+
+@pytest.mark.parametrize(
+    "aqi, expected",
+    [
+        (0, "Good"),
+        (50, "Good"),
+        (51, "Moderate"),
+        (100, "Moderate"),
+        (101, "Unhealthy for Sensitive Groups"),
+        (150, "Unhealthy for Sensitive Groups"),
+        (151, "Unhealthy"),
+        (200, "Unhealthy"),
+        (201, "Very Unhealthy"),
+        (300, "Very Unhealthy"),
+        (301, "Hazardous"),
+        (500, "Hazardous"),
+        (-1, "Unavailable"),
+        (None, "Unavailable"),
+    ],
+)
 def test_aqi_classification(aqi, expected):
     assert classify_aqi(aqi) == expected
 
 
 # 2. CARBON IMPACT TESTS
+
 
 def test_car_to_bus():
     assert calculate_savings(10, "Car", "Bus", 22) == 24.64
@@ -79,16 +82,14 @@ def test_invalid_alternative():
 
 
 def test_emission_factors():
-    assert all(
-        value >= 0 for value in EMISSION_FACTORS.values()
-    )
+    assert all(value >= 0 for value in EMISSION_FACTORS.values())
 
 
 # 3. LOCATION API TESTS
 
+
 @patch("air_quality.requests.get")
 def test_location_search(mock_get):
-
     search_location.clear()
 
     response = Mock()
@@ -98,7 +99,7 @@ def test_location_search(mock_get):
                 "name": "Chennai",
                 "latitude": 13.08,
                 "longitude": 80.27,
-                "country": "India"
+                "country": "India",
             }
         ]
     }
@@ -116,7 +117,6 @@ def test_location_search(mock_get):
 
 @patch("air_quality.requests.get")
 def test_empty_location(mock_get):
-
     search_location.clear()
 
     response = Mock()
@@ -130,19 +130,13 @@ def test_empty_location(mock_get):
 
 # 4. AIR QUALITY API TEST
 
+
 @patch("air_quality.requests.get")
 def test_air_quality(mock_get):
-
     get_air_quality.clear()
 
     response = Mock()
-    response.json.return_value = {
-        "current": {
-            "us_aqi": 120,
-            "pm2_5": 40,
-            "pm10": 70
-        }
-    }
+    response.json.return_value = {"current": {"us_aqi": 120, "pm2_5": 40, "pm10": 70}}
 
     mock_get.return_value = response
 
@@ -156,8 +150,8 @@ def test_air_quality(mock_get):
 
 # 5. GENAI SECURITY AND INTEGRATION TESTS
 
-def test_missing_api_key(monkeypatch):
 
+def test_missing_api_key(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
     with pytest.raises(ValueError):
@@ -166,7 +160,6 @@ def test_missing_api_key(monkeypatch):
 
 @patch("ai_assistant.genai.Client")
 def test_ai_generation(mock_client, monkeypatch):
-
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
 
     client = mock_client.return_value
@@ -175,10 +168,7 @@ def test_ai_generation(mock_client, monkeypatch):
         "Avoid outdoor exercise during severe smog."
     )
 
-    result = generate_recommendations(
-        {"location": "Chennai"},
-        {"us_aqi": 180}
-    )
+    result = generate_recommendations({"location": "Chennai"}, {"us_aqi": 180})
 
     assert isinstance(result, str)
     assert len(result) > 0
@@ -187,7 +177,6 @@ def test_ai_generation(mock_client, monkeypatch):
 
 @patch("ai_assistant.genai.Client")
 def test_empty_ai_response(mock_client, monkeypatch):
-
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
 
     client = mock_client.return_value

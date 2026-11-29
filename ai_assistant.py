@@ -1,7 +1,8 @@
 """Gemini-powered personalized air quality recommendations."""
 
-import os
 import json
+import os
+
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -18,8 +19,7 @@ def generate_recommendations(profile, air_data):
         raise ValueError("Gemini API key is not configured.")
 
     client = genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(timeout=30000)
+        api_key=api_key, http_options=types.HttpOptions(timeout=30000)
     )
 
     prompt = f"""
@@ -60,8 +60,8 @@ def generate_recommendations(profile, air_data):
                 "Prioritize health, safety and accuracy."
             ),
             temperature=0.3,
-            max_output_tokens=4096
-        )
+            max_output_tokens=4096,
+        ),
     )
 
     if not response.text:

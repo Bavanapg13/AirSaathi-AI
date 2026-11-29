@@ -9,13 +9,8 @@ def search_location(city):
     """Convert a city name into geographic coordinates."""
     response = requests.get(
         "https://geocoding-api.open-meteo.com/v1/search",
-        params={
-            "name": city.strip(),
-            "count": 5,
-            "language": "en",
-            "format": "json"
-        },
-        timeout=10
+        params={"name": city.strip(), "count": 5, "language": "en", "format": "json"},
+        timeout=10,
     )
     response.raise_for_status()
     return response.json().get("results", [])
@@ -32,9 +27,9 @@ def get_air_quality(latitude, longitude):
             "current": "us_aqi,pm2_5,pm10",
             "hourly": "us_aqi,pm2_5,pm10",
             "timezone": "auto",
-            "forecast_days": 2
+            "forecast_days": 2,
         },
-        timeout=10
+        timeout=10,
     )
     response.raise_for_status()
     return response.json()

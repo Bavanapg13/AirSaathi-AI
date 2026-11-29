@@ -6,12 +6,11 @@ EMISSION_FACTORS = {
     "Bus": 0.080,
     "Train": 0.041,
     "Cycling": 0.0,
-    "Walking": 0.0
+    "Walking": 0.0,
 }
 
 
-def calculate_savings(distance, current_mode,
-                      alternative_mode, days=22):
+def calculate_savings(distance, current_mode, alternative_mode, days=22):
     """Estimate monthly operational CO2e savings."""
 
     if distance < 0 or days < 0:
@@ -26,6 +25,4 @@ def calculate_savings(distance, current_mode,
     current = EMISSION_FACTORS[current_mode]
     alternative = EMISSION_FACTORS[alternative_mode]
 
-    return round(
-        distance * days * (current - alternative), 2
-    )
+    return round(distance * days * (current - alternative), 2)
