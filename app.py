@@ -177,9 +177,9 @@ with st.sidebar:
                 st.error("Location service unavailable. Try again.")
 
     # Load default city on first visit
-if not st.session_state.locations:
-    with suppress(requests.RequestException):
-        st.session_state.locations = search_location("Chennai")
+    if not st.session_state.locations:
+        with suppress(requests.RequestException):
+            st.session_state.locations = search_location("Chennai")
 
     locations = st.session_state.locations
 
